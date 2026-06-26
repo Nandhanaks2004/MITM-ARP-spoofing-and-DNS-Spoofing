@@ -1,0 +1,754 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MITM Attacks – ARP Spoofing & DNS Spoofing Visual Simulations</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0a0a0f;--bg2:#111827;--surface:rgba(255,255,255,0.03);--border:rgba(255,255,255,0.06);--text:#e2e8f0;--text-dim:#94a3b8;--text-muted:#64748b;--primary:#7c3aed;--secondary:#3b82f6;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--radius:16px;--radius-sm:8px;--font:'Segoe UI',system-ui,-apple-system,sans-serif}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font);line-height:1.7;overflow-x:hidden}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--primary);border-radius:3px}
+::selection{background:var(--primary);color:#fff}
+#scroll-progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--primary),var(--secondary));z-index:10001;width:0%;transition:width 0.1s}
+nav{position:fixed;top:0;left:0;right:0;z-index:10000;background:rgba(10,10,15,0.92);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:0 24px;transition:transform 0.3s}
+nav.hidden{transform:translateY(-100%)}
+.nav-inner{max-width:1400px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:60px}
+.nav-brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px;color:var(--text);text-decoration:none}
+.nav-brand svg{width:22px;height:22px}
+.nav-links{display:flex;gap:3px;overflow-x:auto;scrollbar-width:none}
+.nav-links::-webkit-scrollbar{display:none}
+.nav-links a{color:var(--text-dim);text-decoration:none;padding:5px 12px;border-radius:20px;font-size:11px;white-space:nowrap;transition:all 0.2s}
+.nav-links a:hover,.nav-links a.active{color:#fff;background:rgba(124,58,237,0.15)}
+#nav-toggle{display:none;background:none;border:none;color:var(--text);cursor:pointer;padding:8px}
+nav.scrolled{background:rgba(10,10,15,0.98);box-shadow:0 4px 30px rgba(0,0,0,0.4)}
+.hero{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:120px 24px 80px;position:relative;overflow:hidden}
+.hero-glow{position:absolute;width:800px;height:800px;background:radial-gradient(circle,rgba(124,58,237,0.08),transparent 70%);top:-200px;right:-200px;pointer-events:none}
+.hero-glow-2{position:absolute;width:600px;height:600px;background:radial-gradient(circle,rgba(59,130,246,0.06),transparent 70%);bottom:-150px;left:-150px;pointer-events:none}
+.hero h1{font-size:clamp(2rem,5vw,3.8rem);font-weight:800;line-height:1.15;margin-bottom:12px;background:linear-gradient(135deg,#fff 40%,var(--primary) 70%,var(--secondary));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero .subtitle{font-size:clamp(1.1rem,1.6vw,1.3rem);color:var(--primary);font-weight:600;margin-bottom:8px;letter-spacing:1px}
+.hero p{font-size:clamp(1rem,1.4vw,1.2rem);color:var(--text-dim);max-width:720px;margin-bottom:32px;line-height:1.8}
+.hero-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(124,58,237,0.12);border:1px solid rgba(124,58,237,0.2);padding:6px 18px;border-radius:20px;font-size:13px;color:var(--primary);margin-bottom:20px}
+.mitm-visual{display:flex;flex-direction:column;align-items:center;gap:8px;margin:24px 0;min-height:200px;width:100%}
+.mitm-row{display:flex;justify-content:center;align-items:center;gap:20px;flex-wrap:wrap}
+.mitm-box{padding:12px 24px;background:var(--surface);border:2px solid var(--border);border-radius:var(--radius-sm);font-size:15px;font-weight:700;transition:all 0.5s;min-width:100px;text-align:center}
+.mitm-box.active{border-color:var(--success);background:rgba(16,185,129,0.1);color:var(--success)}
+.mitm-box.attacker{border-color:var(--danger);background:rgba(239,68,68,0.1);color:var(--danger)}
+.mitm-box.victim{border-color:var(--warning);background:rgba(245,158,11,0.1);color:var(--warning)}
+.mitm-arrow{color:var(--text-muted);font-size:22px}
+.mitm-label{font-size:12px;color:var(--text-muted);margin-top:4px}
+.hero-question{font-size:clamp(1.2rem,2vw,1.6rem);color:var(--warning);font-weight:700;margin:28px 0 8px;opacity:1;transition:opacity 1s}
+.hero-reveal{font-size:clamp(1.5rem,2.5vw,2rem);font-weight:800;color:var(--danger);margin-top:6px;opacity:0;transition:opacity 1s}
+.hero-reveal.show{opacity:1}
+section{padding:80px 24px;max-width:1400px;margin:0 auto}
+.section-header{text-align:center;margin-bottom:50px}
+.section-header .phase{display:inline-block;background:rgba(124,58,237,0.1);border:1px solid rgba(124,58,237,0.2);padding:4px 16px;border-radius:20px;font-size:12px;font-weight:600;color:var(--primary);letter-spacing:1px;text-transform:uppercase;margin-bottom:12px}
+.section-header h2{font-size:clamp(1.4rem,3vw,2.4rem);font-weight:800;margin-bottom:10px}
+.section-header p{color:var(--text-dim);font-size:1rem;max-width:600px;margin:0 auto;line-height:1.7}
+.glass{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:28px;backdrop-filter:blur(12px);transition:all 0.3s}
+.glass:hover{border-color:rgba(124,58,237,0.15);transform:translateY(-2px)}
+.grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px}
+.grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.grid-4{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.fade-in{opacity:0;transform:translateY(30px);transition:all 0.7s cubic-bezier(0.16,1,0.3,1)}
+.fade-in.visible{opacity:1;transform:translateY(0)}
+.fade-in.initial{opacity:1;transform:translateY(0)}
+.box{padding:14px 18px;border-radius:var(--radius-sm);margin:10px 0;font-size:13px;line-height:1.7}
+.box.pentester{background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.12)}
+.box.pentester .label{color:var(--danger);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px}
+.box.defender{background:rgba(59,130,246,0.06);border:1px solid rgba(59,130,246,0.12)}
+.box.defender .label{color:var(--secondary);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px}
+.box.scenario{background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.12)}
+.box.scenario .label{color:var(--warning);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px}
+.box.tip{background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.12)}
+.box.tip .label{color:var(--success);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px}
+.box.recap{background:rgba(124,58,237,0.06);border:1px solid rgba(124,58,237,0.12)}
+.box.recap .label{color:var(--primary);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px}
+.box.interview{background:rgba(16,185,129,0.04);border:1px solid rgba(16,185,129,0.08)}
+.box.interview .label{color:var(--success);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px}
+.kb{background:linear-gradient(135deg,rgba(124,58,237,0.06),rgba(59,130,246,0.04));border-left:3px solid var(--primary);border-radius:0 var(--radius-sm) var(--radius-sm) 0;padding:18px 22px;margin:12px 0}
+.kb h4{font-size:12px;text-transform:uppercase;letter-spacing:0.5px;color:var(--primary);margin-bottom:6px}
+.kb p{font-size:13px;color:var(--text-dim);line-height:1.7}
+.kb.success{border-left-color:var(--success)}.kb.success h4{color:var(--success)}
+.kb.warning{border-left-color:var(--warning)}.kb.warning h4{color:var(--warning)}
+.kb.danger{border-left-color:var(--danger)}.kb.danger h4{color:var(--danger)}
+.diagram{display:flex;flex-direction:column;align-items:center;padding:20px 16px}
+.diagram-row{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap}
+.diagram-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 18px;text-align:center;font-size:13px;font-weight:600;min-width:70px}
+.diagram-box.active{border-color:var(--primary);background:rgba(124,58,237,0.08);color:var(--primary)}
+.diagram-box.success{border-color:var(--success);background:rgba(16,185,129,0.08);color:var(--success)}
+.diagram-box.warning{border-color:var(--warning);background:rgba(245,158,11,0.08);color:var(--warning)}
+.diagram-box.danger{border-color:var(--danger);background:rgba(239,68,68,0.08);color:var(--danger)}
+.diagram-box.secondary{border-color:var(--secondary);background:rgba(59,130,246,0.08);color:var(--secondary)}
+.diagram-arrow{color:var(--text-muted);font-size:16px;padding:0 4px}
+.diagram-arrow.vertical{transform:rotate(90deg);display:block;margin:4px auto}
+.attack-path{display:flex;flex-direction:column;align-items:center;gap:3px;padding:16px 12px;margin:10px 0}
+.attack-step{display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;font-weight:600;min-width:160px;justify-content:center;transition:all 0.3s}
+.attack-step:hover{border-color:rgba(124,58,237,0.2);transform:translateX(4px)}
+.attack-step .step-num{width:20px;height:20px;border-radius:50%;background:rgba(124,58,237,0.15);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0}
+.attack-connector{color:var(--text-muted);font-size:12px}
+.comp-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}
+.comp-table th{padding:10px 14px;text-align:left;background:rgba(124,58,237,0.08);color:var(--primary);font-weight:600;border-bottom:2px solid rgba(124,58,237,0.2)}
+.comp-table td{padding:8px 14px;border-bottom:1px solid var(--border);color:var(--text-dim)}
+.comp-table tr:hover td{background:rgba(255,255,255,0.02)}
+.knowledge-map{display:flex;flex-direction:column;align-items:center;gap:3px;padding:24px 16px}
+.km-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+.km-item{padding:8px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;font-weight:600;color:var(--text-dim);transition:all 0.3s;cursor:default}
+.km-item:hover{border-color:rgba(124,58,237,0.2);color:var(--text);transform:translateY(-2px)}
+.km-arrow{color:var(--text-muted);font-size:13px}
+.quiz-container{max-width:700px;margin:24px auto}
+.quiz-question{margin-bottom:18px;padding:18px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+.quiz-question .q-text{font-weight:600;font-size:14px;margin-bottom:10px;line-height:1.6}
+.quiz-options{display:flex;flex-direction:column;gap:6px}
+.quiz-option{padding:8px 14px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:13px;color:var(--text-dim);transition:all 0.2s}
+.quiz-option:hover{background:rgba(124,58,237,0.06);border-color:rgba(124,58,237,0.2)}
+.quiz-option.selected{background:rgba(124,58,237,0.1);border-color:var(--primary);color:var(--text)}
+.quiz-option.correct{background:rgba(16,185,129,0.1);border-color:var(--success);color:var(--success)}
+.quiz-option.wrong{background:rgba(239,68,68,0.1);border-color:var(--danger);color:var(--danger)}
+.quiz-option.disabled{cursor:default;pointer-events:none}
+.quiz-explanation{margin-top:8px;padding:10px 14px;border-radius:6px;font-size:12px;line-height:1.6;display:none}
+.quiz-explanation.show{display:block}
+.quiz-explanation.correct{background:rgba(16,185,129,0.06);border-left:3px solid var(--success);color:var(--text-dim)}
+.quiz-explanation.wrong{background:rgba(239,68,68,0.06);border-left:3px solid var(--danger);color:var(--text-dim)}
+.quiz-counter{text-align:center;font-size:13px;color:var(--text-muted);margin-bottom:14px}
+.arp-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px;font-family:monospace}
+.arp-table th{padding:8px 12px;text-align:left;background:rgba(124,58,237,0.08);color:var(--primary);font-weight:600;border-bottom:2px solid rgba(124,58,237,0.2)}
+.arp-table td{padding:6px 12px;border-bottom:1px solid var(--border);color:var(--text-dim)}
+.arp-table .spoofed{background:rgba(239,68,68,0.06);color:var(--danger)}
+@media(max-width:768px){
+  nav{padding:0 16px}
+  .nav-links{display:none;flex-direction:column;position:absolute;top:60px;left:0;right:0;background:rgba(10,10,15,0.98);padding:16px;border-bottom:1px solid var(--border)}
+  .nav-links.open{display:flex}
+  #nav-toggle{display:block}
+  section{padding:60px 16px}
+  .grid-2,.grid-3,.grid-4{grid-template-columns:1fr}
+}
+@media(max-width:480px){
+  .hero h1{font-size:1.6rem}
+  .glass{padding:20px}
+  .mitm-box{padding:8px 16px;font-size:13px}
+}
+</style>
+</head>
+<body>
+<div id="scroll-progress"></div>
+<nav class="sticky-nav" id="navbar">
+  <div class="nav-inner">
+    <a href="#" class="nav-brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      MITM &amp; Spoofing
+    </a>
+    <button id="nav-toggle" aria-label="Menu">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="nav-links" id="nav-links">
+      <a href="#m1">Coffee Shop</a><a href="#m2">What Is MITM</a><a href="#m3">Why MITM</a><a href="#m4">Networking</a><a href="#m5">Family Tree</a><a href="#m6">ARP Basics</a><a href="#m7">ARP Sim</a><a href="#m8">ARP Weakness</a><a href="#m9">Spoof Logic</a><a href="#m10">Packet Flow</a><a href="#m11">Case Study</a><a href="#m12">Detection</a><a href="#m13">ARP Table</a><a href="#m14">DNS Basics</a><a href="#m15">DNS Sim</a><a href="#m16">DNS Spoof</a><a href="#m17">DNS Viz</a><a href="#m18">Cache Poison</a><a href="#m19">ARP vs DNS</a><a href="#m20">HTTPS</a><a href="#m21">VPN</a><a href="#m22">DNSSEC</a><a href="#m23">SOC</a><a href="#m24">Case Study</a><a href="#m25">Attacker</a><a href="#m26">Defender</a><a href="#m27">Quiz</a><a href="#m28">Interviews</a><a href="#m29">Map</a>
+    </div>
+  </div>
+</nav>
+<section class="hero" id="hero">
+  <div class="hero-glow"></div>
+  <div class="hero-glow-2"></div>
+  <div class="hero-badge">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    Interactive Network Security Lab
+  </div>
+  <div class="subtitle">What If Someone Secretly Sits Between Both Sides?</div>
+  <h1>Man-In-The-Middle Attacks</h1>
+  <p>Understanding how attackers secretly position themselves between communication channels — intercepting, reading, and modifying traffic that was never meant for them. ARP spoofing, DNS spoofing, and modern defenses.</p>
+  <div class="mitm-visual" id="mitm-visual">
+    <div class="mitm-row">
+      <div class="mitm-box active" id="mitm-alice">Alice</div>
+      <span class="mitm-arrow">↔</span>
+      <div class="mitm-box active" id="mitm-bob">Bob</div>
+    </div>
+    <div style="margin:10px 0;color:var(--text-muted);font-size:13px">Normal Communication</div>
+  </div>
+  <div class="hero-question" id="hero-question">What if a third person secretly listens?</div>
+  <div class="hero-reveal" id="hero-reveal">MAN IN THE MIDDLE ATTACK</div>
+</section>
+
+<section id="m1" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 1</div><h2>The Coffee Shop Story</h2><p>Why public WiFi is dangerous</p></div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="glass"><h3 style="font-size:16px;margin-bottom:10px">Scenario</h3><p style="color:var(--text-dim);font-size:14px;line-height:1.8">You sit in a coffee shop, connect to <strong style="color:var(--text)">Free_WiFi</strong>, and open your email, social media, and banking site. But who controls this network? <strong style="color:var(--danger)">Not you.</strong> Anyone on the same network — including an attacker — can see and intercept your traffic.</p><div class="kb" style="margin-top:12px"><h4>Never Assume The Network Is Trusted</h4><p>Public WiFi networks are shared. Any device connected can potentially intercept traffic from any other device. This is the foundation of MITM attacks.</p></div></div>
+    <div class="glass"><h3 style="font-size:16px;margin-bottom:10px">The Hidden Risk</h3><div class="diagram"><div class="diagram-row"><div class="diagram-box secondary">Your Laptop</div><span class="diagram-arrow">→</span><div class="diagram-box warning">Free_WiFi</div><span class="diagram-arrow">→</span><div class="diagram-box danger">Attacker</div></div></div><p style="color:var(--text-dim);font-size:13px;margin-top:12px;line-height:1.7">On an open WiFi network, an attacker can ARP spoof, DNS spoof, or set up an evil twin — all without breaking encryption. They position themselves between you and your destination.</p><div class="box scenario" style="margin-top:10px"><span class="label">Real World</span>In 2024, a security researcher demonstrated MITM attacks on public WiFi at a major airport, intercepting unencrypted traffic from dozens of users within minutes.</div></div>
+  </div>
+</section>
+
+<section id="m2" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 2</div><h2>What Is MITM?</h2><p>Definition and visual comparison</p></div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="glass"><h3 style="font-size:16px;margin-bottom:10px">Normal Communication</h3><div class="diagram"><div class="diagram-row"><div class="diagram-box success">Client</div><span class="diagram-arrow">↔</span><div class="diagram-box secondary">Server</div></div></div><p style="color:var(--text-dim);font-size:13px;text-align:center;margin-top:8px">Direct communication between two parties. No third party can see the data.</p></div>
+    <div class="glass"><h3 style="font-size:16px;margin-bottom:10px;color:var(--danger)">MITM Communication</h3><div class="diagram"><div class="diagram-row"><div class="diagram-box warning">Client</div><span class="diagram-arrow">→</span><div class="diagram-box danger">Attacker</div><span class="diagram-arrow">→</span><div class="diagram-box secondary">Server</div></div></div><p style="color:var(--text-dim);font-size:13px;text-align:center;margin-top:8px">The attacker sits invisibly between both parties. All traffic passes through them.</p></div>
+  </div>
+  <div class="glass"><h3 style="font-size:15px;margin-bottom:8px">Definition</h3><p style="color:var(--text-dim);font-size:13px;line-height:1.7">A <strong style="color:var(--text)">Man-In-The-Middle (MITM)</strong> attack occurs when an adversary secretly intercepts and potentially modifies the communication between two parties who believe they are directly communicating with each other. The attacker becomes a transparent proxy — the victims never realize they are being intercepted.</p></div>
+</section>
+
+<section id="m3" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 3</div><h2>Why Attackers Perform MITM</h2><p>The four main goals</p></div>
+  <div class="grid-4" style="margin-bottom:20px">
+    <div class="glass" style="text-align:center;border-top:3px solid var(--danger)"><div style="font-size:28px;margin-bottom:8px">👁️</div><h3 style="font-size:14px;margin-bottom:6px;color:var(--danger)">Eavesdropping</h3><p style="font-size:11px;color:var(--text-dim);line-height:1.6"><strong>Purpose:</strong> Read all traffic<br><strong>Example:</strong> Capture emails, messages, browsing data<br><strong>Impact:</strong> Privacy violation, intelligence gathering</p></div>
+    <div class="glass" style="text-align:center;border-top:3px solid var(--warning)"><div style="font-size:28px;margin-bottom:8px">🔑</div><h3 style="font-size:14px;margin-bottom:6px;color:var(--warning)">Credential Theft</h3><p style="font-size:11px;color:var(--text-dim);line-height:1.6"><strong>Purpose:</strong> Steal logins<br><strong>Example:</strong> Capture username/password from login forms<br><strong>Impact:</strong> Account compromise, data breach</p></div>
+    <div class="glass" style="text-align:center;border-top:3px solid var(--secondary)"><div style="font-size:28px;margin-bottom:8px">🎭</div><h3 style="font-size:14px;margin-bottom:6px;color:var(--secondary)">Session Hijacking</h3><p style="font-size:11px;color:var(--text-dim);line-height:1.6"><strong>Purpose:</strong> Take over active sessions<br><strong>Example:</strong> Steal cookies to impersonate a logged-in user<br><strong>Impact:</strong> Full account access without password</p></div>
+    <div class="glass" style="text-align:center;border-top:3px solid var(--danger)"><div style="font-size:28px;margin-bottom:8px">🔄</div><h3 style="font-size:14px;margin-bottom:6px;color:var(--danger)">Traffic Manipulation</h3><p style="font-size:11px;color:var(--text-dim);line-height:1.6"><strong>Purpose:</strong> Modify data in transit<br><strong>Example:</strong> Replace download links, inject malicious code<br><strong>Impact:</strong> Malware delivery, data corruption</p></div>
+  </div>
+</section>
+
+<section id="m4" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 4</div><h2>How Communication Works</h2><p>Before understanding MITM, understand the network</p></div>
+  <div class="glass" style="margin-bottom:20px">
+    <h3 style="font-size:15px;margin-bottom:12px">The Network Path</h3>
+    <div class="diagram">
+      <div class="diagram-row"><div class="diagram-box active">Your Laptop</div><span class="diagram-arrow">→</span><div class="diagram-box">Switch</div><span class="diagram-arrow">→</span><div class="diagram-box warning">Router/Gateway</div><span class="diagram-arrow">→</span><div class="diagram-box secondary">DNS Server</div></div>
+      <span class="diagram-arrow vertical">↓</span>
+      <div class="diagram-row"><div class="diagram-box danger">Internet</div><span class="diagram-arrow">→</span><div class="diagram-box success">Website</div></div>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="glass"><h3 style="font-size:14px;margin-bottom:6px">Key Concepts</h3><p style="font-size:12px;color:var(--text-dim);line-height:1.8"><strong>IP Address:</strong> Logical address for routing across networks.<br><strong>MAC Address:</strong> Physical hardware address unique to each device.<br><strong>Gateway:</strong> The router that connects your network to the internet.<br><strong>ARP:</strong> Resolves IP addresses to MAC addresses on local networks.<br><strong>DNS:</strong> Resolves domain names to IP addresses.</p></div>
+    <div class="glass"><h3 style="font-size:14px;margin-bottom:6px">The Critical Insight</h3><p style="font-size:12px;color:var(--text-dim);line-height:1.7">For data to reach a website, multiple translation steps happen: domain names → IPs (DNS), and IPs → MAC addresses (ARP). Each translation step is a potential manipulation point for MITM attacks. <strong style="color:var(--text)">If an attacker can control either translation, they can redirect traffic.</strong></p></div>
+  </div>
+</section>
+
+<section id="m5" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 5</div><h2>MITM Attack Family Tree</h2><p>Click each type to expand</p></div>
+  <div class="grid-3" style="margin-bottom:20px">
+    <div class="glass" style="border-left:3px solid var(--danger);cursor:pointer" onclick="toggleTree(this)">
+      <h3 style="font-size:14px;color:var(--danger);margin-bottom:4px">🔴 ARP Spoofing</h3>
+      <p style="font-size:12px;color:var(--text-dim)">Forge ARP responses to redirect traffic on a local network</p>
+      <div class="tree-detail" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--text-dim)">Targets the ARP protocol. Attacker sends fake ARP replies to associate their MAC with the gateway's IP. All victim traffic routes through the attacker.</div>
+    </div>
+    <div class="glass" style="border-left:3px solid var(--warning);cursor:pointer" onclick="toggleTree(this)">
+      <h3 style="font-size:14px;color:var(--warning);margin-bottom:4px">🟡 DNS Spoofing</h3>
+      <p style="font-size:12px;color:var(--text-dim)">Provide fake DNS responses to redirect website traffic</p>
+      <div class="tree-detail" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--text-dim)">Targets the DNS protocol. Attacker sends forged DNS responses, directing victims to malicious websites that look legitimate.</div>
+    </div>
+    <div class="glass" style="border-left:3px solid var(--secondary);cursor:pointer" onclick="toggleTree(this)">
+      <h3 style="font-size:14px;color:var(--secondary);margin-bottom:4px">🔵 Rogue Access Point</h3>
+      <p style="font-size:12px;color:var(--text-dim)">Fake WiFi access point that intercepts all connected traffic</p>
+      <div class="tree-detail" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--text-dim)">Attacker sets up a fake WiFi AP with a legitimate-looking SSID. All devices that connect route traffic through the attacker.</div>
+    </div>
+    <div class="glass" style="border-left:3px solid var(--danger);cursor:pointer" onclick="toggleTree(this)">
+      <h3 style="font-size:14px;color:var(--danger);margin-bottom:4px">🔴 Evil Twin</h3>
+      <p style="font-size:12px;color:var(--text-dim)">Rogue AP impersonating a legitimate network</p>
+      <div class="tree-detail" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--text-dim)">Similar to rogue AP but specifically mimics an existing trusted network (e.g., "Starbucks_WiFi" vs "Starbucks_Free_WiFi").</div>
+    </div>
+    <div class="glass" style="border-left:3px solid var(--warning);cursor:pointer" onclick="toggleTree(this)">
+      <h3 style="font-size:14px;color:var(--warning);margin-bottom:4px">🟡 HTTPS Downgrade</h3>
+      <p style="font-size:12px;color:var(--text-dim)">Force HTTPS connections to use HTTP</p>
+      <div class="tree-detail" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--text-dim)">Attacker intercepts HTTPS requests and downgrades them to HTTP, making encrypted traffic readable (e.g., SSLstrip attack).</div>
+    </div>
+    <div class="glass" style="border-left:3px solid var(--secondary);cursor:pointer" onclick="toggleTree(this)">
+      <h3 style="font-size:14px;color:var(--secondary);margin-bottom:4px">🔵 Session Hijacking</h3>
+      <p style="font-size:12px;color:var(--text-dim)">Steal session tokens to impersonate users</p>
+      <div class="tree-detail" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--text-dim)">Once in the middle, attacker captures session cookies from HTTP traffic and uses them to impersonate the victim on web applications.</div>
+    </div>
+  </div>
+  <div class="box tip" style="margin-top:12px"><span class="label">Note</span>This portal focuses on <strong>ARP Spoofing</strong> and <strong>DNS Spoofing</strong> — the two most fundamental MITM techniques. Understanding these builds the foundation for all other MITM attacks.</div>
+</section>
+<section id="m6" class="fade-in">
+  <div class="section-header"><div class="phase">Part 2</div><h2>Understanding ARP</h2><p>The protocol that maps IP addresses to MAC addresses</p></div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="glass"><h3 style="font-size:15px;margin-bottom:8px">IP vs MAC</h3><p style="color:var(--text-dim);font-size:13px;line-height:1.8"><strong style="color:var(--text)">IP Address:</strong> A logical address (like 192.168.1.10) that identifies a device on a network. Can change based on location.<br><br><strong style="color:var(--text)">MAC Address:</strong> A physical hardware address (like AA:BB:CC:DD:EE:FF) burned into the network interface. Unique and permanent.<br><br>The question: <em>How does a device find out the MAC address for a given IP?</em> That is what <strong style="color:var(--primary)">ARP</strong> does.</p></div>
+    <div class="glass"><h3 style="font-size:15px;margin-bottom:8px">How ARP Works</h3><div class="diagram"><div class="diagram-row"><div class="diagram-box secondary">Who has 192.168.1.1?</div></div><span class="diagram-arrow vertical">↓ (Broadcast)</span><div class="diagram-row"><div class="diagram-box success">I am 192.168.1.1<br>MAC: AA:AA:AA:AA</div></div></div><p style="color:var(--text-dim);font-size:12px;margin-top:8px">Device A broadcasts: "Who has this IP?" The owner replies: "I do, here is my MAC." Device A stores this in its <strong style="color:var(--text)">ARP cache</strong> for future use.</p></div>
+  </div>
+  <div class="box pentester"><span class="label">Key Point</span>ARP has no authentication. Any device on the network can answer an ARP request — even if the answer is a lie. This is the vulnerability that ARP spoofing exploits.</div>
+</section>
+
+<section id="m7" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 7</div><h2>ARP Simulation</h2><p>Interactive ARP resolution flow</p></div>
+  <div class="glass" style="margin-bottom:20px">
+    <h3 style="font-size:15px;margin-bottom:12px">Watch ARP Resolution In Action</h3>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px;background:rgba(255,255,255,0.02);border-radius:var(--radius-sm)" id="arp-sim">
+      <div class="diagram-row"><div class="diagram-box" id="arp-sender">Victim (192.168.1.10)</div></div>
+      <button onclick="runARPSim()" style="background:var(--primary);color:#fff;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px">▶ Run ARP Simulation</button>
+      <div id="arp-status" style="font-size:13px;color:var(--text-dim);min-height:60px;text-align:center">Click the button to simulate ARP resolution.</div>
+      <div id="arp-cache" style="width:100%;margin-top:8px">
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">ARP Cache</div>
+        <table class="arp-table" id="arp-table">
+          <tr><th>IP Address</th><th>MAC Address</th></tr>
+          <tr><td>192.168.1.1</td><td>??:??:??:??:??</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="m8" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 8</div><h2>The ARP Weakness</h2><p>Why ARP is trust-based and insecure</p></div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="glass" style="border-left:3px solid var(--danger)"><h3 style="font-size:15px;color:var(--danger);margin-bottom:8px">The Problem</h3><p style="color:var(--text-dim);font-size:13px;line-height:1.7"><strong style="color:var(--text)">ARP has no verification mechanism.</strong> It is a "trust on first use" protocol. Any device on the local network can send an ARP reply claiming to be any IP address. There is no cryptographic validation, no authentication, no challenge-response. The receiving device simply updates its ARP cache with whatever it is told.</p></div>
+    <div class="glass" style="border-left:3px solid var(--danger)"><h3 style="font-size:15px;color:var(--danger);margin-bottom:8px">Why Trust Exists</h3><p style="color:var(--text-dim);font-size:13px;line-height:1.7">ARP was designed in the 1980s for small, trusted networks. Security was not a consideration. The assumption was: <em>"If you are on the same physical network, you are trusted."</em> This assumption is no longer valid in modern environments where any device can join a network (guest WiFi, BYOD, IoT).</p><div class="box pentester" style="margin-top:8px"><span class="label">The Vulnerability</span>Since ARP trusts all replies, an attacker can forge a reply to redirect traffic intended for the gateway (or any host) to their own machine.</div></div>
+  </div>
+</section>
+
+<section id="m9" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 9</div><h2>ARP Spoofing Logic</h2><p>How the attack works step by step</p></div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="glass"><h3 style="font-size:15px;margin-bottom:10px;color:var(--success)">Normal Traffic Flow</h3><div class="diagram"><div class="diagram-row"><div class="diagram-box success">Victim</div><span class="diagram-arrow">↔</span><div class="diagram-box secondary">Router</div></div></div><p style="color:var(--text-dim);font-size:12px;text-align:center;margin-top:6px">Victim's traffic goes directly to the router (gateway).</p></div>
+    <div class="glass"><h3 style="font-size:15px;margin-bottom:10px;color:var(--danger)">After ARP Spoofing</h3><div class="diagram"><div class="diagram-row"><div class="diagram-box warning">Victim</div><span class="diagram-arrow">→</span><div class="diagram-box danger">Attacker</div><span class="diagram-arrow">→</span><div class="diagram-box secondary">Router</div></div></div><p style="color:var(--text-dim);font-size:12px;text-align:center;margin-top:6px">All traffic passes through the attacker — undetected.</p></div>
+  </div>
+  <div class="glass" style="margin-bottom:20px"><h3 style="font-size:15px;margin-bottom:10px">The Attack Sequence</h3><div class="attack-path"><div class="attack-step"><span class="step-num">1</span> Attacker tells Victim: "I am the Router"</div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">2</span> Attacker tells Router: "I am the Victim"</div><span class="attack-connector">↓</span><div class="attack-step danger"><span class="step-num">3</span> All traffic now flows through Attacker</div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">4</span> Attacker reads/forwards each packet</div></div></div>
+  <div class="box tip"><span class="label">The Magic</span>The attacker sends two ARP packets: one to the victim (claiming to be the router) and one to the router (claiming to be the victim). Both devices update their ARP caches. Traffic flows through the attacker. Neither side notices.</div>
+</section>
+
+<section id="m10" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 10</div><h2>Packet Flow Simulation</h2><p>Step-by-step visualization of intercepted traffic</p></div>
+  <div class="glass" style="margin-bottom:20px">
+    <div id="packet-flow" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px;min-height:200px">
+      <div class="diagram-row"><div class="diagram-box warning" id="p-victim">Victim</div><span class="diagram-arrow">→</span><div class="diagram-box" id="p-send">Sends Packet</div></div>
+      <div id="p-flow-status" style="font-size:13px;color:var(--text-dim);text-align:center">Click to see the packet journey through the MITM</div>
+      <button onclick="runPacketSim()" style="background:var(--primary);color:#fff;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px">▶ Show Packet Flow</button>
+    </div>
+  </div>
+</section>
+
+<section id="m11" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 11</div><h2>Real World: Coffee Shop Case</h2><p>How ARP spoofing works in a public WiFi</p></div>
+  <div class="glass" style="margin-bottom:20px">
+    <div class="diagram">
+      <div class="diagram-row"><div class="diagram-box secondary">Victim Laptop</div><span class="diagram-arrow">→</span><div class="diagram-box danger">Attacker Laptop</div><span class="diagram-arrow">→</span><div class="diagram-box success">Internet</div></div>
+    </div>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.7;margin-top:12px">In a coffee shop, an attacker connects to the same public WiFi. They run an ARP spoofing tool, sending fake ARP packets. The victim's laptop updates its ARP cache, now sending all internet traffic through the attacker before it reaches the router. The attacker sees every unencrypted request, captures cookies, and can steal credentials from HTTP websites.</p>
+    <div class="grid-2" style="margin-top:12px">
+      <div class="box scenario"><span class="label">Attacker's View</span>The attacker sees: websites visited, login credentials (HTTP), email content, search queries, session cookies, and file downloads. Everything the victim sends or receives.</div>
+      <div class="box defender"><span class="label">Detection Opportunity</span>The victim's ARP cache would show two different IP addresses with the same MAC address — a clear indicator of ARP spoofing. Network monitoring tools can detect this.</div>
+    </div>
+  </div>
+</section>
+
+<section id="m12" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 12</div><h2>ARP Spoofing Detection</h2><p>SOC analyst perspective</p></div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="glass" style="border-left:3px solid var(--danger)"><h3 style="font-size:14px;color:var(--danger);margin-bottom:8px">Key Indicators</h3><p style="font-size:12px;color:var(--text-dim);line-height:1.8"><strong>Duplicate MAC Addresses:</strong> Two different IPs sharing the same MAC — the attacker's machine.<br><br><strong>ARP Cache Changes:</strong> Sudden unexplained changes in the ARP table, especially for the gateway IP.<br><br><strong>Excessive ARP Replies:</strong> A single device sending many unsolicited ARP replies. Normal ARP replies are in response to requests.<br><br><strong>Network Alerts:</strong> IDS/IPS systems can detect and alert on ARP spoofing patterns.</p></div>
+    <div class="glass"><h3 style="font-size:14px;color:var(--secondary);margin-bottom:8px">Analyst Investigation Flow</h3><div class="attack-path" style="padding:8px"><div class="attack-step"><span class="step-num">1</span> Alert: Duplicate MAC detected</div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">2</span> Check: ARP table on affected systems</div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">3</span> Validate: Is IP-MAC mapping legitimate?</div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">4</span> Contain: Isolate suspect device from network</div><span class="attack-connector">↓</span><div class="attack-step success"><span class="step-num">5</span> Investigate: Source of spoofed traffic</div></div><div class="box tip" style="margin-top:8px"><span class="label">Tools</span>Network monitoring tools like Wireshark, ARPwatch, and IDS systems can detect ARP spoofing. Dynamic ARP Inspection (DAI) on managed switches prevents it.</div></div>
+  </div>
+</section>
+
+<section id="m13" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 13</div><h2>ARP Table Comparison Lab</h2><p>Before and after the attack</p></div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="glass"><h3 style="font-size:14px;margin-bottom:8px;color:var(--success)">Before Attack — Normal ARP Table</h3>
+      <table class="arp-table">
+        <tr><th>IP Address</th><th>MAC Address</th></tr>
+        <tr><td>192.168.1.1 (Router)</td><td>00:1A:2B:3C:4D:5E</td></tr>
+        <tr><td>192.168.1.20 (Other PC)</td><td>11:22:33:44:55:66</td></tr>
+        <tr><td>192.168.1.100 (Victim)</td><td>AA:BB:CC:DD:EE:FF</td></tr>
+      </table>
+      <p style="font-size:11px;color:var(--text-dim);margin-top:6px">Each device has a unique MAC address. The router's MAC is 00:1A:2B:3C:4D:5E.</p></div>
+    <div class="glass"><h3 style="font-size:14px;margin-bottom:8px;color:var(--danger)">After Attack — Spoofed ARP Table</h3>
+      <table class="arp-table">
+        <tr><th>IP Address</th><th>MAC Address</th></tr>
+        <tr class="spoofed"><td>192.168.1.1 (Router)</td><td>00:DE:AD:BE:EF:00</td></tr>
+        <tr><td>192.168.1.20 (Other PC)</td><td>11:22:33:44:55:66</td></tr>
+        <tr class="spoofed"><td>192.168.1.100 (Victim)</td><td>00:DE:AD:BE:EF:00</td></tr>
+      </table>
+      <p style="font-size:11px;color:var(--text-dim);margin-top:6px">Notice: two IPs now share the same MAC (00:DE:AD:BE:EF:00). This is the <strong style="color:var(--danger)">attacker's MAC</strong> — clear evidence of ARP spoofing.</p></div>
+  </div>
+  <div class="box pentester"><span class="label">Detection Tip</span>If you run <code style="color:var(--primary)">arp -a</code> on Windows or <code style="color:var(--primary)">ip neigh</code> on Linux and see two different IPs with the same MAC address, your ARP table has been poisoned.</div>
+</section>
+<section id="m14" class="fade-in">
+  <div class="section-header"><div class="phase">Part 3</div><h2>Understanding DNS</h2><p>The phonebook of the internet</p></div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="glass"><h3 style="font-size:15px;margin-bottom:8px">What Is DNS?</h3><p style="color:var(--text-dim);font-size:13px;line-height:1.8">DNS (Domain Name System) translates human-readable domain names like <code style="color:var(--primary)">google.com</code> into machine-readable IP addresses like <code style="color:var(--primary)">142.250.80.46</code>. Think of it as the internet's phonebook — you know the name, DNS gives you the number to call.<br><br>When you type a URL in your browser, your device sends a DNS query to a DNS server, asking: <em>"What is the IP address for this domain?"</em> The DNS server responds with the IP, and your browser connects to it.</p></div>
+    <div class="glass"><h3 style="font-size:15px;margin-bottom:8px">DNS Query Flow</h3><div class="diagram"><div class="diagram-row"><div class="diagram-box success">Your Browser</div><span class="diagram-arrow">→</span><div class="diagram-box warning">DNS Server</div></div><span class="diagram-arrow vertical">↓</span><div class="diagram-row"><div class="diagram-box secondary">"google.com = 142.250.80.46"</div></div></div><p style="color:var(--text-dim);font-size:12px;margin-top:8px">Your browser sends a DNS query → receives the real IP → connects directly. But what if the DNS response is intercepted and the IP is replaced with a malicious one?</p><div class="box pentester" style="margin-top:8px"><span class="label">The Weakness</span>Like ARP, DNS has no built-in authentication. An attacker can send forged DNS responses faster than the real DNS server, tricking the victim into connecting to a malicious IP.</div></div>
+  </div>
+</section>
+
+<section id="m15" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 15</div><h2>DNS Spoofing Logic</h2><p>How the attack manipulates DNS responses</p></div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="glass"><h3 style="font-size:15px;margin-bottom:10px;color:var(--success)">Normal DNS Resolution</h3><div class="diagram"><div class="diagram-row"><div class="diagram-box success">Victim</div><span class="diagram-arrow">↔</span><div class="diagram-box secondary">Real DNS</div></div></div><p style="color:var(--text-dim);font-size:12px;text-align:center;margin-top:6px">Victim asks: "Where is bank.com?"<br>Real DNS: "bank.com = 1.2.3.4"<br>Victim connects to 1.2.3.4 (real bank)</p></div>
+    <div class="glass"><h3 style="font-size:15px;margin-bottom:10px;color:var(--danger)">DNS Spoofed</h3><div class="diagram"><div class="diagram-row"><div class="diagram-box warning">Victim</div><span class="diagram-arrow">→</span><div class="diagram-box danger">Attacker DNS</div></div></div><p style="color:var(--text-dim);font-size:12px;text-align:center;margin-top:6px">Victim asks: "Where is bank.com?"<br>Attacker (fake DNS): "bank.com = 5.6.7.8"<br>Victim connects to 5.6.7.8 (fake bank page)</p></div>
+  </div>
+  <div class="glass" style="margin-bottom:20px"><h3 style="font-size:15px;margin-bottom:10px">The Attack Sequence</h3><div class="attack-path"><div class="attack-step"><span class="step-num">1</span> Victim requests DNS resolution for a website</div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">2</span> Attacker sends a forged DNS response first (before the real DNS server)</div><span class="attack-connector">↓</span><div class="attack-step danger"><span class="step-num">3</span> Victim believes the fake IP is the real website</div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">4</span> Victim connects to the fake server (controlled by attacker)</div></div></div>
+  <div class="box tip" style="margin-top:8px"><span class="label">Race Condition</span>DNS spoofing is often a <strong>race</strong> — the attacker must send their fake response before the legitimate DNS server responds. Once the victim accepts the first response, later (legitimate) ones are ignored.</div>
+</section>
+
+<section id="m16" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 16</div><h2>DNS Spoofing Attack Lab</h2><p>Interactive DNS spoofing simulation</p></div>
+  <div class="glass" style="margin-bottom:20px">
+    <h3 style="font-size:15px;margin-bottom:12px">Simulate DNS Spoofing</h3>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px;background:rgba(255,255,255,0.02);border-radius:var(--radius-sm)" id="dns-sim">
+      <div class="diagram-row"><div class="diagram-box" id="dns-victim">Victim Browser</div><span class="diagram-arrow">→</span><div class="diagram-box" id="dns-server">DNS Server</div></div>
+      <div id="dns-results" style="font-size:13px;color:var(--text-dim);min-height:30px;text-align:center">Query: <code id="dns-domain" style="color:var(--primary)">bankofamerica.com</code></div>
+      <button onclick="runDNSSim()" style="background:var(--primary);color:#fff;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px">▶ Run DNS Spoofing Simulation</button>
+      <div id="dns-status" style="font-size:13px;color:var(--text-dim);min-height:30px;text-align:center">Click to see how the attacker fakes DNS responses.</div>
+    </div>
+  </div>
+</section>
+
+<section id="m17" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 17</div><h2>DNS Spoofing Detection</h2><p>SOC analyst detection of DNS anomalies</p></div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="glass" style="border-left:3px solid var(--danger)"><h3 style="font-size:14px;color:var(--danger);margin-bottom:8px">Key Indicators</h3><p style="font-size:12px;color:var(--text-dim);line-height:1.8"><strong>Unexpected IP Resolutions:</strong> A domain resolves to an IP that does not belong to the legitimate owner (check ownership via whois).<br><br><strong>Multiple DNS Responses:</strong> Two different DNS responses for the same query in a short period — one legitimate, one forged.<br><br><strong>Certificate Warnings:</strong> After DNS spoofing, the fake server's TLS/SSL certificate will not match the domain, triggering browser warnings.</p></div>
+    <div class="glass"><h3 style="font-size:14px;color:var(--secondary);margin-bottom:8px">Analyst Investigation</h3><div class="attack-path" style="padding:8px"><div class="attack-step"><span class="step-num">1</span> Alert: Domain resolves to suspicious IP</div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">2</span> Check: Recent DNS query patterns from affected hosts</div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">3</span> Validate: Is the IP owned by the legitimate domain?</div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">4</span> Contain: Block the malicious DNS server IP</div><span class="attack-connector">↓</span><div class="attack-step success"><span class="step-num">5</span> Investigate: Source of spoofed DNS traffic</div></div></div>
+  </div>
+  <div class="box defender"><span class="label">Defense</span>Use DNSSEC (DNS Security Extensions) which cryptographically signs DNS records. Use secure DNS resolvers like Cloudflare (1.1.1.1) or Quad9 (9.9.9.9) that validate DNSSEC. Always check for HTTPS/TLS certificates when visiting sensitive sites.</div>
+</section>
+
+<section id="m18" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 18</div><h2>Certificate Warnings</h2><p>Why browsers warn you — and why users ignore them</p></div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="glass"><h3 style="font-size:14px;margin-bottom:8px">Normal HTTPS Flow</h3><div class="diagram"><div class="diagram-row"><div class="diagram-box success">Victim</div><span class="diagram-arrow">↔🔒</span><div class="diagram-box secondary">bank.com</div></div></div><p style="color:var(--text-dim);font-size:12px;line-height:1.6;margin-top:8px">The victim connects directly to the bank's server. The TLS certificate is valid, issued to <code style="color:var(--primary)">bank.com</code> by a trusted Certificate Authority (CA). The padlock in the browser shows green.</p></div>
+    <div class="glass"><h3 style="font-size:14px;margin-bottom:8px">After DNS Spoofing</h3><div class="diagram"><div class="diagram-row"><div class="diagram-box warning">Victim</div><span class="diagram-arrow">→⚠️</span><div class="diagram-box danger">Fake bank.com</div></div></div><p style="color:var(--text-dim);font-size:12px;line-height:1.6;margin-top:8px">The victim connects to the attacker's server. The TLS certificate is <strong style="color:var(--danger)">invalid</strong> — the domain name does not match, or it is self-signed. The browser shows a warning. <strong style="color:var(--danger)">Many users click "Proceed" anyway.</strong></p></div>
+  </div>
+  <div class="box pentester"><span class="label">Warning Fatigue</span>Many users have been conditioned to ignore certificate warnings because they see them so often (expired certificates, internal sites, public WiFi portals). Attackers exploit this — they count on users clicking through the warning.</div>
+</section>
+
+<section id="m19" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 19</div><h2>HTTPS Downgrade</h2><p>SSLstrip — Stripping away encryption</p></div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="glass"><h3 style="font-size:14px;margin-bottom:8px">How SSLstrip Works</h3><p style="font-size:12px;color:var(--text-dim);line-height:1.8">Once the attacker is in the MITM position, they can perform an <strong style="color:var(--danger)">HTTPS downgrade</strong> (SSLstrip) attack. The attacker intercepts the victim's request for <code style="color:var(--primary)">https://bank.com</code>, and responds with an HTTP redirect: <code style="color:var(--primary)">http://bank.com</code>. The victim's browser, expecting HTTPS, accepts the downgrade and connects over <strong style="color:var(--danger)">unencrypted HTTP</strong> to the attacker's fake server. All data is transmitted in plaintext.</p></div>
+    <div class="glass"><h3 style="font-size:14px;margin-bottom:8px">Why It Works</h3><p style="font-size:12px;color:var(--text-dim);line-height:1.8">Users often type URLs without the protocol (e.g., <code style="color:var(--primary)">bank.com</code>). Browsers default to HTTP. The initial request is unencrypted. The attacker's SSLstrip tool intercepts this, establishes its own HTTPS with the real server, and passes the encrypted content to the victim over HTTP. The victim sees the real site but over HTTP — no padlock, but the content looks identical.</p><div class="box scenario" style="margin-top:8px"><span class="label">Attacker Output</span>The attacker sees all form data, credentials, and session cookies in plaintext because the victim's connection to the attacker is over HTTP.</div></div>
+  </div>
+</section>
+
+<section id="m20" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 20</div><h2>Session Hijacking</h2><p>Using stolen cookies to bypass authentication</p></div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="glass"><h3 style="font-size:14px;margin-bottom:8px">The Attack</h3><p style="font-size:12px;color:var(--text-dim);line-height:1.8">Once the attacker captures HTTP traffic (via ARP spoofing + HTTPS downgrade), they extract <strong style="color:var(--danger)">session cookies</strong>. These cookies contain the victim's authentication token for web applications. The attacker imports these cookies into their own browser and visits the target website — the server sees a valid, authenticated session and grants access. <strong style="color:var(--text)">No password needed.</strong></p><div class="box pentester" style="margin-top:8px"><span class="label">Cookie Theft</span>Tools like <code style="color:var(--primary)">ferret</code> (part of the Hamster/Ferret suite) can extract cookies from captured traffic. Once imported, the attacker has instant access to the victim's authenticated sessions.</div></div>
+    <div class="glass"><h3 style="font-size:14px;margin-bottom:8px">Real-World Example</h3><div class="attack-path" style="padding:8px"><div class="attack-step"><span class="step-num">1</span> Victim logs into facebook.com on public WiFi</div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">2</span> Attacker (MITM) captures session cookie</div><span class="attack-connector">↓</span><div class="attack-step danger"><span class="step-num">3</span> Attacker imports cookie in their browser</div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">4</span> Attacker now has full access to victim's account</div></div></div>
+  </div>
+  <div class="box defender"><span class="label">Defense</span>Use <strong>Secure</strong> and <strong>HttpOnly</strong> cookie flags. Secure cookies are only sent over HTTPS. HttpOnly cookies cannot be accessed by JavaScript. Use <strong>SameSite=Strict</strong> to prevent cross-site requests. Use VPNs on untrusted networks.</div>
+</section>
+
+<section id="m21" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 21</div><h2>Interactive Scenario 1</h2><p>Choose your role — and make decisions</p></div>
+  <div class="glass" style="margin-bottom:20px">
+    <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap">
+      <button onclick="showScenario('attacker')" style="background:var(--danger);color:#fff;border:none;padding:8px 18px;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px">🎭 Attack as Hacker</button>
+      <button onclick="showScenario('defender')" style="background:var(--success);color:#fff;border:none;padding:8px 18px;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px">🛡️ Defend as Analyst</button>
+    </div>
+    <div id="scenario-content" style="color:var(--text-dim);font-size:13px;line-height:1.7;min-height:100px">
+      Choose a role above to begin an interactive scenario. You'll make decisions and see the consequences unfold.
+    </div>
+  </div>
+</section>
+
+<section id="m22" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 22</div><h2>Defending Against MITM</h2><p>Enterprise and personal defenses</p></div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="glass"><h3 style="font-size:14px;color:var(--warning);margin-bottom:8px">Personal Defenses</h3><p style="font-size:12px;color:var(--text-dim);line-height:1.8">✅ <strong style="color:var(--text)">Use a VPN</strong> — All traffic is encrypted from your device to the VPN server.<br>✅ <strong style="color:var(--text)">Check for HTTPS</strong> — Verify the padlock icon in your browser.<br>✅ <strong style="color:var(--text)">Avoid public WiFi</strong> for sensitive transactions — use mobile data instead.<br>✅ <strong style="color:var(--text)">Use secure DNS</strong> — Configure 1.1.1.1 or 9.9.9.9 on your devices.<br>✅ <strong style="color:var(--text)">Don't click through warnings</strong> — Certificate warnings exist for a reason.<br>✅ <strong style="color:var(--text)">Use browser extensions</strong> like HTTPS Everywhere to force encrypted connections.</p></div>
+    <div class="glass"><h3 style="font-size:14px;color:var(--secondary);margin-bottom:8px">Enterprise Defenses</h3><p style="font-size:12px;color:var(--text-dim);line-height:1.8">✅ <strong style="color:var(--text)">Dynamic ARP Inspection (DAI)</strong> — Switches validate ARP packets against a trusted database.<br>✅ <strong style="color:var(--text)">IP Source Guard</strong> — Prevents IP spoofing by filtering traffic based on DHCP snooping.<br>✅ <strong style="color:var(--text)">DNSSEC</strong> — Cryptographically signs DNS records to prevent spoofing.<br>✅ <strong style="color:var(--text)">802.1X</strong> — Network access control authenticates devices before allowing connection.<br>✅ <strong style="color:var(--text)">Network Segmentation</strong> — Separate guest and internal networks via VLANs.<br>✅ <strong style="color:var(--text)">HSTS</strong> — HTTP Strict Transport Security forces browsers to always use HTTPS.</p></div>
+  </div>
+  <div class="box tip"><span class="label">Defense In Depth</span>No single defense stops all MITM attacks. The strongest approach combines multiple layers: encryption (VPN/TLS), authentication (802.1X), validation (DNSSEC/DAI), and user awareness training.</div>
+</section>
+<section id="m23" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 23</div><h2>Tools of The Trade</h2><p>Real tools used for MITM attacks and defense</p></div>
+  <div class="grid-3" style="margin-bottom:20px">
+    <div class="glass" style="border-left:3px solid var(--danger)"><h3 style="font-size:13px;color:var(--danger);margin-bottom:6px">Attacker Tools</h3><p style="font-size:11px;color:var(--text-dim);line-height:1.7">🔴 <strong>Ettercap</strong> — ARP spoofing, packet capture, content filtering<br>🔴 <strong>Bettercap</strong> — Modern MITM framework with ARP/DNS spoofing, HTTPS downgrade, and more<br>🔴 <strong>dnschef</strong> — DNS spoofing proxy for penetration testing<br>🔴 <strong>Responder</strong> — LLMNR/NBT-NS poisoner for credential capture<br>🔴 <strong>SSLstrip</strong> — Moxie Marlinspike's HTTPS downgrade tool<br>🔴 <strong>Hamster/Ferret</strong> — Session hijacking toolkit</p></div>
+    <div class="glass" style="border-left:3px solid var(--success)"><h3 style="font-size:13px;color:var(--success);margin-bottom:6px">Defender Tools</h3><p style="font-size:11px;color:var(--text-dim);line-height:1.7">🟢 <strong>Wireshark</strong> — Network protocol analyzer for detecting anomalies<br>🟢 <strong>Snort/Suricata</strong> — IDS/IPS with ARP spoofing detection rules<br>🟢 <strong>ARPwatch</strong> — Monitors ARP table changes and alerts on anomalies<br>🟢 <strong>Nmap</strong> — Network discovery and ARP scanning<br>🟢 <strong>Kismet</strong> — Wireless network detector and intrusion detection<br>🟢 <strong>OpenSnitch</strong> — Application-level firewall and traffic monitor</p></div>
+    <div class="glass" style="border-left:3px solid var(--secondary)"><h3 style="font-size:13px;color:var(--secondary);margin-bottom:6px">Analysis Tools</h3><p style="font-size:11px;color:var(--text-dim);line-height:1.7">🔵 <strong>tcpdump</strong> — Command-line packet analyzer for network forensics<br>🔵 <strong>NetworkMiner</strong> — Network forensic analysis tool (NFAT)<br>🔵 <strong>Brim</strong> — Zeek log analysis for large-scale network investigation<br>🔵 <strong>Zeek</strong> — Network security monitoring and anomaly detection<br>🔵 <strong>Splunk</strong> — SIEM for correlation of network security events<br>🔵 <strong>ELK Stack</strong> — Log aggregation and analysis platform</p></div>
+  </div>
+</section>
+<section id="m24" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 24</div><h2>Lab: ARP Spoofing With Python</h2><p>Conceptual Python code for ARP spoofing</p></div>
+  <div class="glass" style="margin-bottom:20px">
+    <div class="code-block">
+      <div class="code-title">arp_spoof.py — Conceptual Example</div>
+      <pre style="margin:0;overflow-x:auto;font-size:12px;line-height:1.6;color:#e2e8f0"><code><span style="color:#7c3aed">from</span> <span style="color:#60a5fa">scapy.all</span> <span style="color:#7c3aed">import</span> <span style="color:#e2e8f0">ARP, Ether, sendp</span>
+
+<span style="color:#94a3b8"># Attacker constructs a forged ARP reply</span>
+<span style="color:#7c3aed">def</span> <span style="color:#60a5fa">arp_spoof</span>(target_ip, target_mac, fake_ip):
+    eth = Ether(dst=target_mac)
+    arp = ARP(psrc=fake_ip, pdst=target_ip,
+              hwdst=target_mac, op=<span style="color:#ef4444">2</span>)
+    sendp(eth / arp, count=<span style="color:#ef4444">1</span>)
+
+arp_spoof(<span style="color:#22c55e">"192.168.1.10"</span>, <span style="color:#22c55e">"AA:BB:CC:DD:EE:FF"</span>, <span style="color:#22c55e">"192.168.1.1"</span>)
+arp_spoof(<span style="color:#22c55e">"192.168.1.1"</span>, <span style="color:#22c55e">"00:1A:2B:3C:4D:5E"</span>, <span style="color:#22c55e">"192.168.1.10"</span>)</code></pre>
+    </div>
+  </div>
+  <div class="box tip"><span class="label">Educational Use Only</span>This code is shown for educational understanding. Using it against networks without authorization is illegal.</div>
+</section>
+<section id="m25" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 25</div><h2>Lab: DNS Spoofing With Python</h2><p>Conceptual Python code for DNS spoofing</p></div>
+  <div class="glass" style="margin-bottom:20px">
+    <div class="code-block">
+      <div class="code-title">dns_spoof.py — Conceptual Example</div>
+      <pre style="margin:0;overflow-x:auto;font-size:12px;line-height:1.6;color:#e2e8f0"><code><span style="color:#7c3aed">from</span> <span style="color:#60a5fa">scapy.all</span> <span style="color:#7c3aed">import</span> <span style="color:#e2e8f0">IP, UDP, DNS, DNSRR, send</span>
+
+<span style="color:#7c3aed">def</span> <span style="color:#60a5fa">dns_spoof</span>(pkt):
+    <span style="color:#7c3aed">if</span> pkt.haslayer(DNS) <span style="color:#7c3aed">and</span> pkt[DNS].qr == <span style="color:#ef4444">0</span>:
+        domain = pkt[DNS].qd.qname.decode()
+        <span style="color:#7c3aed">if</span> <span style="color:#22c55e">"bank"</span> <span style="color:#7c3aed">in</span> domain:
+            spoofed = IP(src=pkt[IP].dst, dst=pkt[IP].src) / \\
+                       UDP(sport=pkt[UDP].dport, dport=pkt[UDP].sport) / \\
+                       DNS(id=pkt[DNS].id, qr=<span style="color:#ef4444">1</span>, aa=<span style="color:#ef4444">1</span>,
+                           qd=pkt[DNS].qd,
+                           an=DNSRR(rrname=domain, ttl=<span style="color:#ef4444">60</span>,
+                                    rdata=<span style="color:#22c55e">"5.6.7.8"</span>))
+            send(spoofed, verbose=<span style="color:#ef4444">0</span>)</code></pre>
+    </div>
+  </div>
+  <div class="box defender"><span class="label">Defense Takeaway</span>DNSSEC prevents this by cryptographically signing DNS records. Without a valid signature, the forged response is rejected.</div>
+</section>
+
+<section id="m26" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 26</div><h2>Interactive Scenario 2</h2><p>The corporate SOC challenge</p></div>
+  <div class="glass" style="margin-bottom:20px">
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.7;margin-bottom:12px">You are a SOC analyst at Acme Corp. A user reports a certificate warning for the internal portal and clicked "Proceed anyway". Determine if MITM occurred.</p>
+    <div id="soc-scenario" style="display:flex;flex-direction:column;gap:10px;padding:12px;background:rgba(255,255,255,0.02);border-radius:var(--radius-sm)">
+      <div style="font-size:13px;color:var(--text-dim)">What do you check first?</div>
+      <div><button onclick="answerSOC('logs')" style="background:var(--secondary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:12px">📋 Check DNS query logs</button></div>
+      <div><button onclick="answerSOC('arp')" style="background:var(--secondary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:12px">🔍 Check ARP tables on affected host</button></div>
+      <div><button onclick="answerSOC('cert')" style="background:var(--secondary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:12px">🔐 Analyze the certificate details</button></div>
+      <div id="soc-result" style="font-size:13px;color:var(--text-dim);min-height:30px;margin-top:8px">Click any option above to investigate.</div>
+    </div>
+  </div>
+</section>
+<section id="m27" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 27</div><h2>MITM Attack Timeline</h2><p>Full attack lifecycle from reconnaissance to exfiltration</p></div>
+  <div class="glass" style="margin-bottom:20px">
+    <div class="attack-path"><div class="attack-step"><span class="step-num">0</span> 🎯 <strong style="color:var(--text)">Reconnaissance</strong><br><span style="font-size:11px;color:var(--text-dim)">Scan network: identify victims, gateway, DNS servers</span></div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">1</span> 🔴 <strong style="color:var(--text)">ARP Spoofing</strong><br><span style="font-size:11px;color:var(--text-dim)">Poison ARP cache of victim and gateway</span></div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">2</span> 🟡 <strong style="color:var(--text)">Traffic Interception</strong><br><span style="font-size:11px;color:var(--text-dim)">All traffic now flows through attacker</span></div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">3</span> 🟡 <strong style="color:var(--text)">DNS Spoofing</strong><br><span style="font-size:11px;color:var(--text-dim)">Redirect victim to malicious websites</span></div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">4</span> 🔴 <strong style="color:var(--text)">HTTPS Downgrade</strong><br><span style="font-size:11px;color:var(--text-dim)">Strip TLS to capture unencrypted traffic</span></div><span class="attack-connector">↓</span><div class="attack-step"><span class="step-num">5</span> 🔴 <strong style="color:var(--text)">Data Capture</strong><br><span style="font-size:11px;color:var(--text-dim)">Extract credentials, cookies, sensitive data</span></div></div>
+  </div>
+</section>
+<section id="m28" class="fade-in">
+  <div class="section-header"><div class="phase">Phase 28</div><h2>Knowledge Check</h2><p>Test Your Understanding</p></div>
+  <div class="glass" style="margin-bottom:12px">
+    <div id="quiz-container" style="display:flex;flex-direction:column;gap:16px;padding:8px 0">
+      <div id="quiz-status" style="font-size:13px;color:var(--text-dim);text-align:center">Answer 20 questions to test your knowledge.</div>
+      <div id="quiz-progress" style="height:6px;background:rgba(255,255,255,0.05);border-radius:99px;overflow:hidden"><div id="quiz-bar" style="height:100%;width:0%;background:var(--primary);border-radius:99px;transition:width 0.3s"></div></div>
+      <div id="quiz-track" style="font-size:12px;color:var(--text-muted);text-align:center;margin-bottom:8px"></div>
+    </div>
+    <div id="quiz-screen" style="min-height:160px">
+      <div id="quiz-question" style="font-size:14px;color:var(--text);margin-bottom:14px;line-height:1.6"></div>
+      <div id="quiz-options" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px"></div>
+      <div id="quiz-feedback" style="font-size:13px;padding:10px;border-radius:var(--radius-sm);margin-bottom:10px;display:none"></div>
+      <button id="quiz-next" onclick="nextQuiz()" style="background:var(--primary);color:#fff;border:none;padding:8px 18px;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px;display:none">Next →</button>
+      <button id="quiz-restart" onclick="resetQuiz()" style="background:var(--secondary);color:#fff;border:none;padding:8px 18px;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px;display:none">🔄 Restart Quiz</button>
+    </div>
+  </div>
+</section>
+
+<section id="m29" class="fade-in">
+  <div class="section-header"><div class="phase">Final</div><h2>Knowledge Map</h2><p>Everything connects</p></div>
+  <div class="glass" style="margin-bottom:20px">
+    <div class="diagram" style="flex-direction:column;gap:6px;padding:16px">
+      <div class="diagram-row"><div class="diagram-box success">Public WiFi</div><span class="diagram-arrow">→</span><div class="diagram-box warning">Same Network</div><span class="diagram-arrow">→</span><div class="diagram-box danger">Attacker</div></div>
+      <span class="diagram-arrow vertical">↓</span>
+      <div class="diagram-row"><div class="diagram-box warning">ARP Spoofing</div><span class="diagram-arrow">→</span><div class="diagram-box warning">DNS Spoofing</div></div>
+      <span class="diagram-arrow vertical">↓</span>
+      <div class="diagram-row"><div class="diagram-box danger">MITM Position</div></div>
+      <span class="diagram-arrow vertical">↓</span>
+      <div class="diagram-row" style="flex-wrap:wrap"><div class="diagram-box">👁️ Eavesdrop</div><div class="diagram-box">🔑 Credentials</div><div class="diagram-box">🎭 Session Hijack</div><div class="diagram-box">🔄 Manipulate</div></div>
+    </div>
+    <p style="color:var(--text-dim);font-size:13px;text-align:center;line-height:1.7;margin-top:12px">MITM attacks require one fundamental condition: the attacker must be on the <strong style="color:var(--text)">same network segment</strong> as the victim (for ARP-based attacks). <strong style="color:var(--primary)">Defenses like VPNs, DNSSEC, DAI, and user awareness training break the chain at multiple points.</strong></p>
+  </div>
+  <div class="box tip"><span class="label">Key Takeaway</span>The internet was not built with security in mind. Protocols like ARP and DNS were designed for trust, not for the hostile environment of the modern internet. Understanding these fundamental weaknesses is the first step to defending against them. Always encrypt, always verify, and never assume the network is safe.</div>
+</section>
+<div class="footer">
+  <div class="footer-grid">
+    <div class="footer-section">
+      <h4>MITM Attack &amp; Defense</h4>
+      <p>Interactive cybersecurity learning portal covering Man-In-The-Middle attacks, ARP spoofing, DNS spoofing, HTTPS downgrade, and session hijacking techniques.</p>
+    </div>
+    <div class="footer-section">
+      <h4>Quick Links</h4>
+      <a href="#hero">Introduction</a>
+      <a href="#m6">ARP Protocol</a>
+      <a href="#m9">ARP Spoofing</a>
+      <a href="#m14">DNS Protocol</a>
+      <a href="#m15">DNS Spoofing</a>
+      <a href="#m19">HTTPS Downgrade</a>
+      <a href="#m27">Attack Timeline</a>
+    </div>
+    <div class="footer-section">
+      <h4>Defenses</h4>
+      <a href="#m22">Defense Guide</a>
+      <a href="#m12">Detection Methods</a>
+      <a href="#m23">Tools</a>
+      <a href="#m28">Knowledge Check</a>
+    </div>
+  </div>
+  <div class="footer-bottom">Cybersecurity Educational Portal — Interactive Learning</div>
+</div>
+
+<script>
+const copyCmd = (btn, cmd) => { navigator.clipboard.writeText(cmd); const o=btn.textContent; btn.textContent='✅ Copied!'; setTimeout(()=>btn.textContent=o,1500); };
+const toggleTree = (el) => { const d=el.querySelector('.tree-detail'); d.style.display=d.style.display==='none'?'block':'none'; };
+let quizData = [
+  {q:"What does MITM stand for?",o:["Man-In-The-Middle","Machine-Identifying-Traffic-Monitor","Multi-Interface-Transmission-Method","Malware-Infection-Tracking-Mechanism"],c:0},
+  {q:"Which protocol is targeted by ARP spoofing?",o:["DNS","HTTP","ARP (Address Resolution Protocol)","DHCP"],c:2},
+  {q:"What does ARP do?",o:["Resolves domain names to IPs","Resolves IPs to MAC addresses","Encrypts network traffic","Routes packets across the internet"],c:1},
+  {q:"Why is ARP vulnerable to spoofing?",o:["It uses weak encryption","It has no authentication — any device can reply","It requires manual configuration","It only works on IPv6"],c:1},
+  {q:"What is the key indicator of ARP spoofing in an ARP table?",o:["Missing IP addresses","Duplicate MAC addresses for different IPs","All IPs resolving to 0.0.0.0","Empty ARP cache"],c:1},
+  {q:"What does DNS spoofing do?",o:["Redirects domain names to fake IP addresses","Blocks all DNS queries","Encrypts DNS traffic","Deletes DNS cache"],c:0},
+  {q:"How does an attacker win the DNS spoofing race?",o:["By using a faster internet connection","By sending the forged response before the real DNS server responds","By encrypting the DNS query","By using IPv6"],c:1},
+  {q:"What prevents DNS spoofing with cryptographic verification?",o:["HTTPS","DNSSEC","ARP","VPN"],c:1},
+  {q:"What is SSLstrip?",o:["A VPN protocol","An HTTPS downgrade attack that strips TLS encryption","A DNS encryption tool","A firewall rule"],c:1},
+  {q:"What does HTTPS downgrade allow the attacker to see?",o:["Encrypted traffic only","All traffic in plaintext, including credentials","Only IP addresses","Only domain names"],c:1},
+  {q:"What is session hijacking?",o:["A type of VPN connection","Stealing session cookies to impersonate a user","A form of firewall protection","A DNS configuration"],c:1},
+  {q:"Which configuration makes a website resistant to DNS spoofing?",o:["HTTP-only","HTTPS with HSTS and proper certificate validation","Using IP addresses instead of domain names","Disabling JavaScript"],c:1},
+  {q:"What should you do when you see a certificate warning?",o:["Click Proceed anyway","Do NOT proceed — close the page and investigate","Ignore it and continue","Refresh the page"],c:1},
+  {q:"Which defense prevents ARP spoofing at the switch level?",o:["DNSSEC","802.1X","Dynamic ARP Inspection (DAI)","VPN"],c:2},
+  {q:"What is the most effective defense against MITM on public WiFi?",o:["Using antivirus","Using a VPN","Disabling WiFi","Using a longer password"],c:1},
+  {q:"What information does an attacker capture during an ARP spoofing-based MITM?",o:["Only email content","All unencrypted traffic: credentials, cookies, browsing data","Only DNS queries","Only IP addresses"],c:1},
+  {q:"What is an evil twin attack?",o:["DNS spoofing with a second domain","A rogue WiFi AP that impersonates a legitimate network","A type of ARP spoofing","A session hijacking technique"],c:1},
+  {q:"Which protocol is responsible for translating domain names to IP addresses?",o:["ARP","DNS","DHCP","HTTP"],c:1},
+  {q:"What is required for ARP spoofing?",o:["Attacker must be on the same network as victim","Attacker must have physical access to the router","Victim must use VPN","Network must use IPv6"],c:0},
+  {q:"What is the most important takeaway about MITM attacks?",o:["They are impossible to defend against","Encryption and verification are critical; never trust the network","Only large companies need to worry","Public WiFi is always safe with antivirus"],c:1}
+];
+let qi = 0, qs = 0, answered = false;
+const showQuiz = () => {
+  if(qi >= quizData.length){ document.getElementById('quiz-question').textContent=''; document.getElementById('quiz-options').innerHTML=''; document.getElementById('quiz-feedback').style.display='none'; document.getElementById('quiz-next').style.display='none'; document.getElementById('quiz-restart').style.display='inline-block'; document.getElementById('quiz-status').textContent='✅ Quiz Complete! Score: '+qs+'/'+quizData.length+' ('+Math.round(qs/quizData.length*100)+'%)'; document.getElementById('quiz-bar').style.width='100%'; document.getElementById('quiz-track').textContent=''; return; }
+  const q = quizData[qi]; document.getElementById('quiz-question').textContent = (qi+1)+'. '+q.q;
+  document.getElementById('quiz-options').innerHTML = q.o.map((o,i) => '<button class=\"quiz-opt\" onclick=\"answerQuiz('+i+')\" style=\"background:rgba(255,255,255,0.03);color:var(--text);border:1px solid var(--border);padding:10px 14px;border-radius:6px;cursor:pointer;text-align:left;font-size:13px;transition:all 0.2s\">'+String.fromCharCode(65+i)+'. '+o+'</button>').join('');
+  document.getElementById('quiz-feedback').style.display = 'none'; document.getElementById('quiz-next').style.display = 'none';
+  document.getElementById('quiz-status').textContent = 'Question '+(qi+1)+' of '+quizData.length+' ('+qs+' correct so far)';
+  document.getElementById('quiz-track').textContent = 'Progress: '+qi+'/'+quizData.length;
+  document.getElementById('quiz-bar').style.width = ((qi/quizData.length)*100)+'%';
+  answered = false;
+};
+const answerQuiz = (i) => {
+  if(answered) return; answered = true;
+  const q = quizData[qi]; const fb = document.getElementById('quiz-feedback'); fb.style.display='block';
+  if(i === q.c){ fb.style.background='rgba(34,197,94,0.1)'; fb.style.color='var(--success)'; fb.innerHTML='✅ Correct! '+(q.o[i]); qs++; }
+  else{ fb.style.background='rgba(239,68,68,0.1)'; fb.style.color='var(--danger)'; fb.innerHTML='❌ Incorrect. The answer was: '+q.o[q.c]; }
+  document.querySelectorAll('.quiz-opt').forEach((b,idx) => { b.style.borderColor = idx===q.c?'var(--success)':'var(--border)'; b.style.background = idx===q.c?'rgba(34,197,94,0.1)':'rgba(255,255,255,0.03)'; b.disabled = true; });
+  document.getElementById('quiz-next').style.display = 'inline-block';
+  document.getElementById('quiz-status').textContent = 'Question '+(qi+1)+' of '+quizData.length+' ('+qs+' correct so far)';
+};
+const nextQuiz = () => { qi++; showQuiz(); };
+const resetQuiz = () => { qi=0; qs=0; document.getElementById('quiz-restart').style.display='none'; showQuiz(); };
+let arpRunning = false;
+const runARPSim = () => {
+  if(arpRunning) return; arpRunning = true;
+  const st = document.getElementById('arp-status'); const tb = document.getElementById('arp-table');
+  st.innerHTML = '🔍 Step 1: Victim wants to reach 192.168.1.1 (Gateway)';
+  setTimeout(() => { st.innerHTML += '<br>📡 Step 2: ARP Request (Broadcast): "Who has 192.168.1.1?"'; }, 1200);
+  setTimeout(() => { st.innerHTML += '<br>✅ Step 3: Router answers: "I am 192.168.1.1, MAC: 00:1A:2B:3C:4D:5E"'; tb.innerHTML = '<tr><th>IP Address</th><th>MAC Address</th></tr><tr><td>192.168.1.1</td><td>00:1A:2B:3C:4D:5E</td></tr>'; }, 2400);
+  setTimeout(() => { st.innerHTML += '<br>💾 Step 4: ARP cache updated. Traffic flows normally.'; arpRunning = false; }, 3600);
+};
+
+let packetRunning = false;
+const runPacketSim = () => {
+  if(packetRunning) return; packetRunning = true;
+  const st = document.getElementById('p-flow-status');
+  st.innerHTML = '📦 Step 1: Victim sends packet → Destined for Internet';
+  document.getElementById('p-victim').className = 'diagram-box warning';
+  setTimeout(() => { st.innerHTML += '<br>🔄 Step 2: Packet intercepted by Attacker (MITM)'; document.getElementById('p-send').className = 'diagram-box danger'; document.getElementById('p-send').textContent = '🚫 Intercepted!'; }, 1200);
+  setTimeout(() => { st.innerHTML += '<br>📖 Step 3: Attacker reads packet contents'; }, 2000);
+  setTimeout(() => { st.innerHTML += '<br>➡️ Step 4: Attacker forwards packet to destination (invisible to victim)'; document.getElementById('p-send').textContent = 'Sends Packet'; document.getElementById('p-send').className = 'diagram-box'; document.getElementById('p-victim').className = 'diagram-box'; }, 3000);
+  setTimeout(() => { st.innerHTML += '<br><span style=\"color:var(--danger)\">⚠️ Victim has no idea the attacker read their data.</span>'; packetRunning = false; }, 4200);
+};
+
+let dnsRunning = false;
+const runDNSSim = () => {
+  if(dnsRunning) return; dnsRunning = true;
+  const st = document.getElementById('dns-status'); const srv = document.getElementById('dns-server'); const vic = document.getElementById('dns-victim');
+  st.innerHTML = '📡 Victim queries DNS: "Where is bankofamerica.com?"';
+  setTimeout(() => { st.innerHTML += '<br>⚡ Attacker sends <span style=\"color:var(--danger)\">FORGED</span> DNS response: "bankofamerica.com = 5.6.7.8"'; srv.className = 'diagram-box danger'; }, 1500);
+  setTimeout(() => { st.innerHTML += '<br>⏱️ Real DNS response arrives but is <span style=\"color:var(--danger)\">IGNORED</span>'; }, 2800);
+  setTimeout(() => { st.innerHTML += '<br><span style=\"color:var(--danger)\">❌ Victim connects to 5.6.7.8 (Attacker\'s fake server!)</span>'; vic.className = 'diagram-box warning'; dnsRunning = false; }, 4000);
+  setTimeout(() => { srv.className = 'diagram-box'; vic.className = 'diagram-box'; }, 6000);
+};
+
+let scenarioState = null;
+const showScenario = (role) => {
+  const c = document.getElementById('scenario-content');
+  if(role === 'attacker'){
+    if(scenarioState === null || scenarioState === 0){ c.innerHTML = '🎭 <strong>You are the attacker</strong> in a coffee shop. Victim A is browsing <code>bank.com</code>.<br><br><button onclick="advScenario(1)" style="background:var(--danger);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:12px">🔴 Launch ARP Spoofing</button>'; scenarioState = 0; }
+    else if(scenarioState === 1){ c.innerHTML = '🎭 ARP spoofing successful! Victim traffic flows through you.<br><br><button onclick="advScenario(2)" style="background:var(--danger);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:12px">📡 Spoof DNS for bank.com</button>'; }
+    else if(scenarioState === 2){ c.innerHTML = '🎭 DNS spoofed! Victim is on your fake bank page typing credentials.<br><br><span style="color:var(--danger)">You captured: username + password + 2FA token.</span><br><br><button onclick="advScenario(3)" style="background:var(--danger);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:12px">🔄 Session Hijack</button>'; }
+    else if(scenarioState === 3){ c.innerHTML = '🎭 <strong>Attack chain complete!</strong><br>• ARP position established<br>• DNS redirected<br>• Credentials captured<br>• Session cookie stolen<br><br><span style="color:var(--danger)">Impersonation possible.</span><br><br><button onclick="advScenario(4)" style="background:var(--secondary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:12px">🔄 Reset</button>'; }
+    else { scenarioState = null; c.innerHTML = '🎭 <strong>Scenario reset.</strong> Choose your next move.<br><br><button onclick="advScenario(0)" style="background:var(--danger);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:12px">🔴 Start Attack</button>'; }
+  } else {
+    if(scenarioState === null || scenarioState === 10){ c.innerHTML = '🛡️ <strong>You are a SOC analyst.</strong> Alert: Certificate warning on <code>bank.com</code>.<br><br><button onclick="advScenario(11)" style="background:var(--success);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:12px">🛡️ Investigate Alert</button>'; scenarioState = 10; }
+    else if(scenarioState === 11){ c.innerHTML = '🛡️ ARP table: Two IPs share the same MAC — <span style="color:var(--danger)">ARP spoofing confirmed!</span><br><br><button onclick="advScenario(12)" style="background:var(--success);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:12px">🔍 Check DNS logs</button>'; }
+    else if(scenarioState === 12){ c.innerHTML = '🛡️ DNS logs show suspicious response for <code>bank.com</code> from unknown IP.<br><br>Full MITM attack confirmed.<br><br><button onclick="advScenario(13)" style="background:var(--success);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:12px">🛡️ Contain</button>'; }
+    else if(scenarioState === 13){ c.innerHTML = '🛡️ <strong>Containment:</strong><br>• Isolated host<br>• Blocked malicious DNS server<br>• Enabled DAI<br>• Revoked session tokens<br>• Reset credentials<br><br><span style="color:var(--success)">✅ Contained.</span><br><br><button onclick="advScenario(14)" style="background:var(--secondary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:12px">🔄 Reset</button>'; }
+    else { scenarioState = null; c.innerHTML = '🛡️ <strong>Scenario reset.</strong><br><br><button onclick="advScenario(10)" style="background:var(--success);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:12px">🛡️ Start Investigation</button>'; }
+  }
+};
+const advScenario = (s) => { scenarioState = s; if(s < 10) showScenario('attacker'); else showScenario('defender'); };
+const answerSOC = (choice) => {
+  const r = document.getElementById('soc-result');
+  if(choice === 'logs'){ r.innerHTML = '📋 <strong>DNS logs:</strong> <code>internal.acme.com</code> resolved to unknown IP 10.0.0.99 for 2 min. <span style="color:var(--warning)">DNS spoofing likely.</span>'; }
+  else if(choice === 'arp'){ r.innerHTML = '🔍 <strong>ARP table:</strong> Two IPs share the same MAC. <span style="color:var(--danger)">ARP spoofing confirmed.</span>'; }
+  else { r.innerHTML = '🔐 <strong>Certificate:</strong> Self-signed, domain mismatch. User bypassed warning. <span style="color:var(--danger)">MITM confirmed.</span><br><br><span style="color:var(--primary)">All three checks reveal compromise. Investigate all three in a real incident.</span>'; }
+};
+
+let mitmState = 0;
+const advanceMITM = () => {
+  const vis = document.getElementById('mitm-visual'); const alice = document.getElementById('mitm-alice'); const bob = document.getElementById('mitm-bob'); const q = document.getElementById('hero-question'); const r = document.getElementById('hero-reveal');
+  if(mitmState === 0){
+    alice.className = 'mitm-box active'; bob.className = 'mitm-box active';
+    vis.querySelector('div:last-child').textContent = 'Normal Communication';
+    q.style.display = 'block'; q.textContent = 'What if a third person secretly listens?';
+    r.style.display = 'none'; mitmState = 1;
+  } else if(mitmState === 1){
+    q.style.display = 'none';
+    const col = document.querySelector('.mitm-row');
+    const arrow = col.querySelector('.mitm-arrow');
+    const atk = document.createElement('div'); atk.className = 'mitm-attacker-reveal'; atk.id = 'mitm-attacker'; atk.textContent = '⚠️ HACKER';
+    col.insertBefore(atk, arrow);
+    arrow.style.display = 'none';
+    col.style.gridTemplateColumns = '1fr 1fr 1fr'; col.style.gap = '8px';
+    alice.textContent = 'Alice →'; bob.textContent = '← Bob';
+    vis.querySelector('div:last-child').textContent = '🔴 Being Intercepted';
+    mitmState = 2;
+    setTimeout(() => { const a = document.getElementById('mitm-attacker'); if(a) a.style.animation = 'none'; }, 500);
+    setTimeout(advanceMITM, 3000);
+  } else if(mitmState === 2){
+    r.style.display = 'block'; r.style.opacity = '0'; r.style.transform = 'scale(0.8)';
+    setTimeout(() => { r.style.opacity = '1'; r.style.transform = 'scale(1)'; }, 50);
+    mitmState = 0;
+    setTimeout(() => {
+      const a = document.getElementById('mitm-attacker'); if(a) a.remove();
+      const col = document.querySelector('.mitm-row'); col.style.gridTemplateColumns = '1fr auto 1fr';
+      const arrow = col.querySelector('.mitm-arrow'); if(arrow) arrow.style.display = '';
+      alice.textContent = 'Alice'; bob.textContent = 'Bob';
+      vis.querySelector('div:last-child').textContent = 'Normal Communication';
+      r.style.display = 'none';
+      setTimeout(advanceMITM, 4000);
+    }, 2500);
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  showQuiz();
+  setTimeout(advanceMITM, 2000);
+  const nav = document.querySelector('.sticky-nav');
+  const sections = document.querySelectorAll('.fade-in');
+  const scrollProgress = document.querySelector('#scroll-progress');
+  const toggle = document.querySelector('#nav-toggle');
+  const links = document.querySelector('#nav-links');
+  if(toggle && links) toggle.addEventListener('click', () => links.classList.toggle('open'));
+  if(scrollProgress){
+    const onScroll = () => {
+      const h = document.documentElement.scrollHeight - window.innerHeight;
+      const s = (window.scrollY/h)*100;
+      scrollProgress.style.width = Math.min(s,100)+'%';
+      if(window.scrollY > 80) nav.classList.add('scrolled'); else nav.classList.remove('scrolled');
+      sections.forEach(sec => {
+        const r = sec.getBoundingClientRect();
+        if(r.top < window.innerHeight*0.85) sec.classList.add('visible');
+      });
+    };
+    window.addEventListener('scroll', onScroll, {passive:true});
+    onScroll();
+  }
+  if(links) links.querySelectorAll('a').forEach(a => a.addEventListener('click', () => links.classList.remove('open')));
+});
+</script>
+
+<style id="mitm-visual-dynamic">
+  .mitm-attacker-reveal { background:rgba(239,68,68,0.2); border:2px solid var(--danger); color:var(--danger); padding:12px 20px; border-radius:var(--radius-sm); font-size:14px; font-weight:700; letter-spacing:2px; text-transform:uppercase; animation: mitmPulse 1.5s ease-in-out infinite; text-align:center; white-space:nowrap; }
+  @keyframes mitmPulse { 0%,100% { box-shadow:0 0 10px rgba(239,68,68,0.3); transform:scale(1); } 50% { box-shadow:0 0 25px rgba(239,68,68,0.6); transform:scale(1.05); } }
+  .mitm-row { display:grid; grid-template-columns:1fr auto 1fr; gap:12px; align-items:center; justify-items:center; transition:all 0.5s ease; }
+  #hero-question { transition:opacity 0.5s, transform 0.5s; cursor:pointer; }
+  #hero-reveal { display:none; transition:all 0.6s cubic-bezier(0.34,1.56,0.64,1); font-size:28px; font-weight:800; color:var(--danger); text-shadow:0 0 30px rgba(239,68,68,0.3); letter-spacing:4px; text-transform:uppercase; }
+  .spoofed { background:rgba(239,68,68,0.08); } .spoofed td:first-child::before { content:"⚠️ "; }
+  .code-block { background:rgba(15,15,25,0.9); border:1px solid var(--border); border-radius:var(--radius-sm); overflow:hidden; }
+  .code-title { padding:8px 14px; background:rgba(124,58,237,0.1); border-bottom:1px solid var(--border); font-size:12px; color:var(--text-muted); font-family:monospace; }
+  .quiz-opt:hover:not(:disabled) { background:rgba(124,58,237,0.1); border-color:var(--primary); }
+</style>
+
+</body>
+</html>
